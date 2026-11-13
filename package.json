@@ -1,0 +1,13 @@
+{
+  "name": "sales-forecast-notebook",
+  "version": "1.0.0",
+  "description": "Seven-day sales forecast with an honest backtest against naive baselines, and an order planner demo.",
+  "private": true,
+  "scripts": {
+    "test": "python3 -m pytest",
+    "dev": "python3 -m http.server 5183 --bind 127.0.0.1",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "author": "EmSoft",
+  "license": "MIT"
+}

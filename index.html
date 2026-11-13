@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sales forecast and order planner · live demo</title>
+<meta name="description" content="Live demo: a 7-day sales forecast for a fictional bakery chain, tested honestly against naive baselines, turned into an order recommendation you can adjust." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Martian+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #f6f2ea; --card: #fffdf8; --ink: #1a1916; --muted: #67635a; --line: #ddd7ca; --line-2: #ece7db;
+    --blue: #1747d4; --blue-soft: #e4eafb; --grey: #8f8a7e; --bad: #a8321e; --bad-bg: #f8e6e0;
+    --sans: "Libre Franklin", system-ui, sans-serif; --mono: "Martian Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--sans); }
+  a { color: inherit; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+  .num { font-family: var(--mono); font-size: .82em; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+  .demo { border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .demo .wrap { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; padding-top: 9px; padding-bottom: 9px; }
+  .demo b { color: var(--ink); font-weight: 600; }
+
+  .hero { padding: 48px 0 28px; }
+  .hero .wrap { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: end; }
+  .kicker { font: 500 12px var(--mono); color: var(--muted); margin: 0 0 14px; text-transform: uppercase; letter-spacing: .04em; }
+  h1 { font: 700 clamp(34px, 5vw, 58px)/1.02 var(--sans); letter-spacing: -.035em; margin: 0 0 18px; }
+  h1 em { font-style: normal; color: var(--blue); }
+  .lede { font-size: 17px; color: #3b3830; max-width: 560px; margin: 0; }
+  .bars { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--ink); }
+  .bars li { display: grid; grid-template-columns: 138px 1fr 56px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .bars .track { height: 10px; background: var(--line-2); }
+  .bars .fill { height: 100%; background: var(--grey); }
+  .bars li.me .fill { background: var(--blue); }
+  .bars li.me { font-weight: 600; }
+  .bars .v { text-align: right; }
+  .barcap { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+
+  section.block { padding: 36px 0 12px; }
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; border-top: 2px solid var(--ink); padding-top: 12px; margin-bottom: 18px; }
+  h2 { font: 700 24px/1.15 var(--sans); letter-spacing: -.02em; margin: 0; }
+  .head p { margin: 0; color: var(--muted); font-size: 14px; max-width: 560px; }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+  .controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: end; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  label.f { display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
+  select, input[type=number] { font: 500 14px var(--sans); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 7px 9px; min-width: 150px; }
+  select:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-left: auto; font-size: 13px; align-items: center; }
+  .legend label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .sw { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--ink); }
+  .sw.blue { border-color: var(--blue); border-top-width: 3px; }
+  .sw.grey { border-color: var(--grey); border-top-style: dashed; }
+  .sw.band { height: 10px; border: 0; background: var(--blue-soft); }
+  .chartbox { position: relative; padding: 10px 6px 6px; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px; padding: 7px 10px; border-radius: 4px; line-height: 1.5; white-space: nowrap; transform: translate(-50%, -100%); z-index: 3; }
+  .tip .num { font-size: 11.5px; }
+  .note { font-size: 13px; color: var(--muted); padding: 10px 16px 14px; border-top: 1px solid var(--line-2); margin: 0; }
+  .readout { padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 4px 24px; font-size: 14px; border-top: 1px solid var(--line-2); }
+  .readout b { font-weight: 600; }
+
+  input[type=range] { width: 260px; max-width: 100%; accent-color: var(--blue); }
+  .lvl { display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
+  .lvl output { font: 500 18px var(--mono); color: var(--ink); }
+  .btn { font: 500 13px var(--sans); border: 1px solid var(--ink); background: var(--ink); color: #fff; border-radius: 4px; padding: 7px 13px; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover { border-color: var(--ink); }
+  .tryrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; font-size: 12.5px; color: var(--muted); }
+
+  .tw { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { font: 600 12px var(--sans); color: var(--muted); text-align: right; padding: 9px 14px; border-bottom: 1px solid var(--ink); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  td { padding: 8px 14px; border-bottom: 1px solid var(--line-2); text-align: right; white-space: nowrap; }
+  td.num, th.num { text-align: right; }
+  tr:last-child td { border-bottom: 0; }
+  tr.tot td { border-top: 1px solid var(--ink); font-weight: 600; }
+  td input[type=number] { width: 96px; min-width: 0; text-align: right; font: 500 13px var(--mono); padding: 5px 7px; }
+  .order { font-weight: 600; color: var(--blue); }
+  .order.zero { color: var(--muted); font-weight: 400; }
+  td.win { color: var(--blue); }
+  tr.worst td:first-child { box-shadow: inset 3px 0 0 var(--bad); padding-left: 11px; }
+  .flag { font-size: 12px; color: var(--bad); background: var(--bad-bg); padding: 1px 7px; border-radius: 3px; margin-left: 8px; font-weight: 500; }
+  .flag.ok { color: var(--blue); background: var(--blue-soft); }
+
+  .two { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; align-items: start; }
+  .two > div { min-width: 0; }
+  h3 { font: 600 15px var(--sans); margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .how { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 44px; margin: 0; padding: 0; list-style: none; counter-reset: s; }
+  .how li { counter-increment: s; padding: 12px 0 12px 36px; border-top: 1px solid var(--line); position: relative; font-size: 14.5px; }
+  .how li::before { content: counter(s, decimal-leading-zero); position: absolute; left: 0; top: 14px; font: 500 12px var(--mono); color: var(--blue); }
+  footer { padding: 32px 0 48px; font-size: 13.5px; color: var(--muted); }
+  footer .wrap { border-top: 1px solid var(--line); padding-top: 18px; }
+
+  @media (max-width: 860px) {
+    .hero .wrap, .two { grid-template-columns: 1fr; gap: 24px; }
+    .how { grid-template-columns: 1fr; }
+    .legend, .tryrow { margin-left: 0; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 0 16px; }
+    .hero { padding-top: 30px; }
+    .bars li { grid-template-columns: 112px 1fr 48px; gap: 8px; font-size: 13px; }
+    select { min-width: 0; width: 100%; }
+    label.f { flex: 1 1 140px; }
+    th, td { padding-left: 9px; padding-right: 9px; }
+    td input[type=number] { width: 72px; }
+    .lede { font-size: 16px; }
+    #ptable th:nth-child(3), #ptable td:nth-child(3) { display: none; }
+    #bt th:nth-child(2), #bt td:nth-child(2), #bt th:nth-child(5), #bt td:nth-child(5) { display: none; }
+    #sim th:nth-child(2), #sim td:nth-child(2), #sim th:nth-child(5), #sim td:nth-child(5) { display: none; }
+    th { white-space: normal; }
+    .tryrow { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="demo"><div class="wrap"><span><b>Live demo by EmSoft.</b> Petrit's Bakery is a fictional Tirana bakery-café chain. All sales data is synthetic.</span><a href="https://github.com/enxo7899/sales-forecast-notebook">Source on GitHub</a></div></div>
+
+<header class="hero"><div class="wrap">
+  <div>
+    <p class="kicker">Petrit's Bakery · 3 shops · 12 products</p>
+    <h1>Order stock from a <em>forecast</em>, not a feeling.</h1>
+    <p class="lede" id="lede">Loading the backtest.</p>
+  </div>
+  <div>
+    <ul class="bars" id="bars" aria-label="Error of each method in the backtest"></ul>
+    <p class="barcap" id="barcap"></p>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <section class="block" id="chart">
+    <div class="head"><h2>Forecast against what really sold</h2><p>Each Sunday evening the model forecasts Monday to Sunday. Blue is that forecast, ink is what sold, grey is "same as last week".</p></div>
+    <div class="panel">
+      <div class="controls">
+        <label class="f">Shop<select id="shop"></select></label>
+        <label class="f">Product<select id="product"></select></label>
+        <div class="legend">
+          <span><span class="sw"></span> Actual</span>
+          <span><span class="sw blue"></span> Forecast</span>
+          <label><input type="checkbox" id="showband" checked /><span class="sw band"></span> 80% band</label>
+          <label><input type="checkbox" id="showbase" checked /><span class="sw grey"></span> Same as last week</label>
+        </div>
+      </div>
+      <div class="chartbox" id="chartbox"><svg id="svg" role="img" aria-label="Actual, forecast and baseline units per day"></svg><div class="tip" id="tip" hidden></div></div>
+      <div class="readout" id="readout"></div>
+      <p class="note" id="chartnote"></p>
+    </div>
+  </section>
+
+  <section class="block" id="planner">
+    <div class="head"><h2>Order planner for next week</h2><p id="plannerlede">Pick how sure you want to be of not running out, enter what is on the shelf, and the order updates.</p></div>
+    <div class="panel">
+      <div class="controls">
+        <label class="f">Shop<select id="pshop"></select></label>
+        <div class="lvl"><span>Service level: chance the order covers the week</span><div><output id="lvlout">90%</output> <input type="range" id="lvl" min="50" max="99" value="90" step="1" aria-label="Service level" /></div></div>
+        <div class="tryrow">Try to break it:
+          <button class="btn ghost" id="bigstock" type="button">Stock 10x the forecast</button>
+          <button class="btn ghost" id="zerostock" type="button">Empty shelves, 99%</button>
+          <button class="btn ghost" id="resetstock" type="button">Reset</button>
+        </div>
+      </div>
+      <div class="tw"><table id="ptable"><thead><tr><th>Product</th><th>Forecast, <span id="wkrange">week</span></th><th>Needed at this level</th><th>Stock on hand</th><th>Order</th></tr></thead><tbody></tbody></table></div>
+      <p class="note" id="pnote"></p>
+    </div>
+  </section>
+
+  <section class="block" id="backtest">
+    <div class="head"><h2>Backtest: model against the two naive methods</h2><p id="btlede"></p></div>
+    <div class="panel"><div class="tw"><table id="bt"><thead><tr><th>Product</th><th>Units / day</th><th>Model error</th><th>Same as last week</th><th>14-day average</th><th>Model bias</th></tr></thead><tbody></tbody></table></div>
+    <p class="note" id="btnote"></p></div>
+    <div class="two" style="margin-top:20px">
+      <div class="panel"><h3>What the order rule would have cost, last 13 weeks</h3><div class="tw"><table id="sim"><thead><tr><th>Ordering method</th><th>Units ordered</th><th>Left over</th><th>Missed</th><th>Demand met</th></tr></thead><tbody></tbody></table></div><p class="note" id="simnote"></p></div>
+      <div class="panel"><h3>Where the model is weakest</h3><div class="tw"><table id="dt"><thead><tr><th>Kind of day</th><th>Model</th><th>Last week</th><th>Bias</th></tr></thead><tbody></tbody></table></div><p class="note" id="dtnote"></p></div>
+    </div>
+  </section>
+
+  <section class="block" id="tested">
+    <div class="head"><h2>How it was tested</h2><p>Every number on this page is read from <code>docs/results.json</code>, written by <code>python scripts/export_results.py</code>.</p></div>
+    <ol class="how" id="how"></ol>
+  </section>
+</main>
+
+<footer><div class="wrap">Built by <b>EmSoft</b> as a portfolio demo. The bakery, its shops and its sales are invented. <a href="https://github.com/enxo7899/sales-forecast-notebook">Code, tests and notebook</a>.</div></footer>
+
+<script>
+(function () {
+  "use strict";
+  var R, params = new URLSearchParams(location.search);
+  var $ = function (id) { return document.getElementById(id); };
+  var pct = function (x, d) { return (x * 100).toFixed(d == null ? 1 : d) + "%"; };
+  var sgn = function (x) { return (x > 0 ? "+" : x < 0 ? "−" : "") + (Math.abs(x) * 100).toFixed(1) + "%"; };
+  var fmt = function (x) { return Math.round(x).toLocaleString("en-US"); };
+  var ALL = "All";
+  var NAMES = { last_week: "Same as last week", ma14: "14-day average x 7", model_50: "Model, 50% level", model_80: "Model, 80% level", model_95: "Model, 95% level" };
+
+  function td(html, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</td>'; }
+  function opt(sel, items, val) { sel.innerHTML = items.map(function (i) { return '<option' + (i === val ? ' selected' : '') + '>' + i + '</option>'; }).join(""); }
+
+  function hero() {
+    var o = R.metrics.overall, m = R.meta;
+    $("lede").textContent = "Over the last " + Math.round(m.test_days / 7) + " weeks, forecasts for each shop, product and day were off by " + pct(o.model.wape) +
+      ". Copying last week was off by " + pct(o.snaive.wape) + ", and a 14-day average by " + pct(o.ma14.wape) + ". Below: the forecast, an order planner, and the weak spots.";
+    var max = Math.max(o.model.wape, o.snaive.wape, o.ma14.wape);
+    var rows = [["Forecast model", o.model.wape, "me"], ["14-day average", o.ma14.wape, ""], ["Same as last week", o.snaive.wape, ""]];
+    $("bars").innerHTML = rows.map(function (r) {
+      return '<li class="' + r[2] + '"><span>' + r[0] + '</span><span class="track"><span class="fill" style="display:block;width:' + (r[1] / max * 100) + '%"></span></span><span class="v num">' + pct(r[1]) + '</span></li>';
+    }).join("");
+    $("barcap").textContent = "WAPE, lower is better. Backtest " + m.test_start + " to " + m.test_end + ", " + m.n_scored_rows.toLocaleString("en-US") + " scored forecasts.";
+  }
+
+  /* ---------- chart ---------- */
+  var cs = { shop: ALL, product: "Kruasant" };
+  function series() { return R.chart.series[cs.shop][cs.product]; }
+  function niceMax(v) { var p = Math.pow(10, Math.floor(Math.log10(v))); var n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+  var geom = {};
+  function drawChart() {
+    var s = series(), dates = R.chart.dates, n = dates.length;
+    var box = $("chartbox"), W = Math.max(300, box.clientWidth - 12), H = W < 520 ? 250 : 320;
+    var m = { l: W < 520 ? 38 : 46, r: 12, t: 12, b: 28 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    var showBand = $("showband").checked, showBase = $("showbase").checked;
+    var maxv = Math.max.apply(null, s.actual.concat(s.model, showBand ? s.hi : [], showBase ? s.snaive : []));
+    var raw = maxv * 1.04 / 4, pw = Math.pow(10, Math.floor(Math.log10(raw))), nn = raw / pw;
+    var step = (nn <= 1 ? 1 : nn <= 2 ? 2 : nn <= 2.5 ? 2.5 : nn <= 5 ? 5 : 10) * pw, top = step * 4;
+    var x = function (i) { return m.l + iw * i / (n - 1); }, y = function (v) { return m.t + ih - ih * v / top; };
+    geom = { m: m, iw: iw, ih: ih, n: n, W: W, H: H, x: x, y: y };
+    var out = '';
+    for (var k = 0; k <= 4; k++) {
+      var v = top * k / 4;
+      out += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + (k ? "#ddd7ca" : "#1a1916") + '" stroke-width="1"/>';
+      out += '<text x="' + (m.l - 7) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="11" fill="#67635a" font-family="Martian Mono, monospace">' + Math.round(v) + '</text>';
+    }
+    var lastM = "";
+    dates.forEach(function (d, i) {
+      var mo = d.slice(0, 7);
+      if (mo !== lastM && d.slice(8) <= "07") {
+        lastM = mo; var lab = new Date(d + "T00:00:00Z").toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
+        out += '<line x1="' + x(i) + '" x2="' + x(i) + '" y1="' + (m.t + ih) + '" y2="' + (m.t + ih + 5) + '" stroke="#1a1916"/><text x="' + x(i) + '" y="' + (H - 8) + '" font-size="11.5" fill="#67635a" text-anchor="middle" font-family="Libre Franklin, sans-serif">' + lab + '</text>';
+      }
+    });
+    function path(arr) { return arr.map(function (v, i) { return (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); }).join(""); }
+    if (showBand) {
+      var up = s.hi.map(function (v, i) { return (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1); }).join("");
+      var dn = s.lo.map(function (v, i) { return "L" + x(n - 1 - i).toFixed(1) + " " + y(s.lo[n - 1 - i]).toFixed(1); }).join("");
+      out += '<path d="' + up + dn + 'Z" fill="#1747d4" fill-opacity=".13"/>';
+    }
+    if (showBase) out += '<path d="' + path(s.snaive) + '" fill="none" stroke="#8f8a7e" stroke-width="1.2" stroke-dasharray="4 3"/>';
+    out += '<path d="' + path(s.actual) + '" fill="none" stroke="#1a1916" stroke-width="1.4" stroke-linejoin="round"/>';
+    out += '<path d="' + path(s.model) + '" fill="none" stroke="#1747d4" stroke-width="2.2" stroke-linejoin="round"/>';
+    s.stockout.forEach(function (f, i) { if (f) out += '<circle cx="' + x(i) + '" cy="' + y(s.actual[i]) + '" r="4.5" fill="#fffdf8" stroke="#a8321e" stroke-width="1.8"/>'; });
+    out += '<line id="cross" x1="0" x2="0" y1="' + m.t + '" y2="' + (m.t + ih) + '" stroke="#1a1916" stroke-width="1" stroke-opacity=".5" visibility="hidden"/>';
+    out += '<rect id="hit" x="' + m.l + '" y="' + m.t + '" width="' + iw + '" height="' + ih + '" fill="transparent"/>';
+    var svg = $("svg"); svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.innerHTML = out;
+    var hit = $("hit");
+    function move(e) {
+      var r = svg.getBoundingClientRect(), px = ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) * (W / r.width);
+      var i = Math.max(0, Math.min(n - 1, Math.round((px - m.l) / iw * (n - 1)))); showTip(i, r);
+    }
+    hit.addEventListener("mousemove", move); hit.addEventListener("touchstart", move, { passive: true }); hit.addEventListener("touchmove", move, { passive: true });
+    hit.addEventListener("mouseleave", function () { $("tip").hidden = true; $("cross").setAttribute("visibility", "hidden"); });
+    if (params.get("day")) { var di = dates.indexOf(params.get("day")); if (di >= 0) showTip(di, svg.getBoundingClientRect()); }
+  }
+  function showTip(i, r) {
+    var s = series(), d = R.chart.dates[i], g = geom, tip = $("tip");
+    var wd = new Date(d + "T00:00:00Z").toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+    tip.innerHTML = '<b>' + wd + '</b>' + (s.stockout[i] ? ' &middot; stock-out day' : '') + '<br>Actual <span class="num">' + fmt(s.actual[i]) + '</span><br>Forecast <span class="num">' + fmt(s.model[i]) + '</span> (' + fmt(s.lo[i]) + ' to ' + fmt(s.hi[i]) + ')<br>Last week <span class="num">' + fmt(s.snaive[i]) + '</span>';
+    tip.hidden = false;
+    var cx = g.x(i) * (r.width / g.W), box = $("chartbox");
+    var left = Math.max(80, Math.min(box.clientWidth - 80, cx + 6));
+    tip.style.left = left + "px"; tip.style.top = (g.y(Math.max(s.actual[i], s.model[i])) * (r.height / g.H) + 6) + "px";
+    var c = $("cross"); c.setAttribute("x1", g.x(i)); c.setAttribute("x2", g.x(i)); c.setAttribute("visibility", "visible");
+  }
+  function chartReadout() {
+    var s = series(), sum = function (a) { return a.reduce(function (p, c) { return p + c; }, 0); };
+    var ok = s.actual.map(function (_, i) { return !s.stockout[i]; });
+    function w(a) { var e = 0, t = 0; a.forEach(function (v, i) { if (ok[i]) { e += Math.abs(v - s.actual[i]); t += s.actual[i]; } }); return e / t; }
+    var wm = w(s.model), wn = w(s.snaive), wa = w(s.ma14);
+    $("readout").innerHTML = '<span>Model error <b class="num">' + pct(wm) + '</b></span><span>Same as last week <b class="num">' + pct(wn) + '</b></span><span>14-day average <b class="num">' + pct(wa) + '</b></span><span>' +
+      (wm < wn && wm < wa ? 'Model is closest here.' : '<b style="color:var(--bad)">Model does not win on this selection.</b>') + '</span>';
+    var sup = R.chart.dates.length;
+    $("chartnote").textContent = "Daily error for this selection over " + sup + " days (WAPE: total absolute error / total sold). Forecasts shown are the Sunday-evening ones; the band is the 10th to 90th percentile of past errors, calibrated on the first half of the window." +
+      (s.stockout.some(function (v) { return v; }) ? " Red circles mark stock-out days, where recorded sales understate demand and are not scored." : "");
+  }
+  function updateChart() { drawChart(); chartReadout(); }
+
+  /* ---------- planner ---------- */
+  var stockMode = "example", stockVals = {};
+  function interp(levels, vals, x) {
+    if (x <= levels[0]) return vals[0]; if (x >= levels[levels.length - 1]) return vals[vals.length - 1];
+    for (var i = 1; i < levels.length; i++) if (x <= levels[i]) { var t = (x - levels[i - 1]) / (levels[i] - levels[i - 1]); return vals[i - 1] + t * (vals[i] - vals[i - 1]); }
+  }
+  function recommend(total, ratioQ, level, stock) { return Math.max(0, Math.ceil(total * interp(R.levels, ratioQ, level) - Math.max(stock, 0) - 1e-9)); }
+  function build() {
+    var sc = $("pshop").value, P = R.planner.scopes[sc], html = "";
+    R.products.forEach(function (p) {
+      var d = P[p], key = sc + "|" + p;
+      var st = stockMode === "big" ? Math.round(d.total * 10) : stockMode === "zero" ? 0 : (key in stockVals ? stockVals[key] : d.stock_example);
+      html += '<tr data-p="' + p + '"><td>' + p + '</td>' + td(fmt(d.total), "num") + '<td class="num need"></td>' +
+        td('<input type="number" min="0" step="1" value="' + st + '" data-key="' + key + '" aria-label="Stock on hand, ' + p + '" />') + '<td class="num order"></td></tr>';
+    });
+    html += '<tr class="tot"><td>All products</td><td class="num" id="tf"></td><td class="num" id="tn"></td><td class="num" id="ts"></td><td class="num order" id="to"></td></tr>';
+    $("ptable").tBodies[0].innerHTML = html;
+    Array.prototype.forEach.call($("ptable").querySelectorAll("input"), function (el) {
+      el.addEventListener("input", function () { stockVals[el.dataset.key] = Math.max(0, +el.value || 0); recalc(); });
+    });
+    recalc();
+  }
+  function recalc() {
+    var sc = $("pshop").value, level = +$("lvl").value / 100, P = R.planner.scopes[sc];
+    $("lvlout").textContent = Math.round(level * 100) + "%";
+    var tf = 0, tn = 0, ts = 0, to = 0;
+    Array.prototype.forEach.call($("ptable").tBodies[0].querySelectorAll("tr[data-p]"), function (tr) {
+      var d = P[tr.dataset.p], inp = tr.querySelector("input"), st = Math.max(0, +inp.value || 0);
+      var need = d.total * interp(R.levels, d.ratio_q, level), o = recommend(d.total, d.ratio_q, level, st);
+      tr.querySelector(".need").textContent = fmt(need);
+      var oc = tr.querySelector(".order"); oc.textContent = fmt(o); oc.className = "num order" + (o ? "" : " zero");
+      tf += d.total; tn += need; ts += st; to += o;
+    });
+    $("tf").textContent = fmt(tf); $("tn").textContent = fmt(tn); $("ts").textContent = fmt(ts); $("to").textContent = fmt(to);
+    var sv = R.intervals.service_check, near = sv.filter(function (s) { return Math.abs(s.target - level) < 0.005; })[0];
+    $("pnote").textContent = "Order = forecast x (past error ratio at the service level) minus stock on hand, rounded up, never below zero. " +
+      (near ? "Tested: a " + pct(near.target, 0) + " level covered " + pct(near.achieved) + " of the weeks in the second half of the backtest, which it was not calibrated on. " : "Tested levels in the backtest: " + sv.map(function (s) { return pct(s.target, 0) + " covered " + pct(s.achieved); }).join(", ") + " (second half). ") +
+      "Stock on hand is example data you can overwrite; it is not part of the forecast.";
+  }
+  function plannerHead() { var d = R.planner.dates; $("wkrange").textContent = new Date(d[0] + "T00:00:00Z").toLocaleString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) + " to " + new Date(d[6] + "T00:00:00Z").toLocaleString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }); }
+
+  /* ---------- tables ---------- */
+  function tables() {
+    var bp = R.metrics.by_product.slice(), sorted = bp.slice().sort(function (a, b) { return b.model.wape - a.model.wape; });
+    var worst = {}; sorted.slice(0, 3).forEach(function (p) { worst[p.product] = 1; });
+    var wins = bp.filter(function (p) { return p.beats_snaive && p.beats_ma14; }).length;
+    $("bt").tBodies[0].innerHTML = sorted.map(function (p) {
+      var f = !p.beats_snaive || !p.beats_ma14 ? '<span class="flag">loses to a baseline</span>' : (worst[p.product] ? '<span class="flag">hardest</span>' : "");
+      return '<tr class="' + (worst[p.product] ? "worst" : "") + '"><td>' + p.product + f + '</td>' + td(p.avg_daily_units.toFixed(1), "num") + td(pct(p.model.wape), "num win") + td(pct(p.snaive.wape), "num") + td(pct(p.ma14.wape), "num") + td(sgn(p.model.bias), "num") + '</tr>';
+    }).join("") + '<tr class="tot"><td>All products</td>' + td("", "num") + td(pct(R.metrics.overall.model.wape), "num win") + td(pct(R.metrics.overall.snaive.wape), "num") + td(pct(R.metrics.overall.ma14.wape), "num") + td(sgn(R.metrics.overall.model.bias), "num") + '</tr>';
+    $("btlede").textContent = "Error = WAPE per shop, product and day, sorted worst first. The model beats both naive methods on " + wins + " of " + bp.length + " products.";
+    var wk = R.metrics.overall_week_wape;
+    $("btnote").textContent = "Marked rows are the three products the model forecasts worst, mostly low-volume items where random variation dominates. On 7-day totals, which is what an order depends on, error is " + pct(wk.model) + " for the model against " + pct(wk.snaive) + " for last week's copy. A negative bias means the forecast runs low, so lower service levels risk running out.";
+
+    var pol = R.order_simulation.policies;
+    $("sim").tBodies[0].innerHTML = Object.keys(pol).map(function (k) { var v = pol[k]; return '<tr><td>' + NAMES[k] + '</td>' + td(fmt(v.ordered), "num") + td(fmt(v.unsold) + ' <span style="color:var(--muted)">(' + pct(v.unsold_share, 0) + ')</span>', "num") + td(fmt(v.short), "num") + td(pct(v.fill_rate), "num") + '</tr>'; }).join("");
+    $("simnote").textContent = "Each Sunday, for every shop and product, using only what was known that day. Left over = ordered but unsold; missed = demand above the order. One weekly quantity, so day-by-day re-ordering is not modelled. A higher level trades missed sales for leftovers.";
+
+    $("dt").tBodies[0].innerHTML = R.metrics.by_daytype.map(function (d) { return '<tr><td>' + d.type + '</td>' + td(pct(d.model.wape), "num win") + td(pct(d.snaive.wape), "num") + td(sgn(d.model.bias), "num") + '</tr>'; }).join("");
+    $("dtnote").textContent = "Public holidays are where the model is least accurate; check holiday weeks by hand. Intervals: the 80% band covered " + pct(R.intervals.daily_coverage) + " of days and " + pct(R.intervals.weekly_coverage) + " of weekly totals on held-out weeks, so weekly bands are slightly too narrow.";
+  }
+  function how() {
+    var m = R.meta;
+    var items = [
+      "<b>Synthetic data, fixed seed.</b> " + m.n_rows.toLocaleString("en-US") + " rows from " + m.data_start + " to " + m.data_end + ", generated by <code>scripts/make_data.py</code>. It includes " + m.n_stockout_rows_skipped + " forecast rows on stock-out days, which are not scored.",
+      "<b>Rolling-origin backtest.</b> The last " + m.test_days + " days (" + m.test_start + " to " + m.test_end + "). " + m.n_origins + " forecast origins, each predicting the next " + m.horizon_days + " days.",
+      "<b>No peeking.</b> Features read sales and weather only up to the forecast day. The model is refit every " + m.refit_every_days + " days (" + m.n_refits + " refits) on days before the refit date. Tests prove both.",
+      "<b>Two naive baselines.</b> Same weekday last week, and the average of the last 14 days. Both computed from the same past.",
+      "<b>Honest metrics.</b> WAPE, MAE and bias per product and overall; stock-out days excluded; weak spots listed above.",
+      "<b>Order rule checked.</b> Service-level quantiles are calibrated on the first half of the window and checked on the second half. Model: " + m.model + "."
+    ];
+    $("how").innerHTML = items.map(function (t) { return "<li>" + t + "</li>"; }).join("");
+  }
+
+  function init() {
+    hero(); tables(); how(); plannerHead();
+    opt($("shop"), [ALL].concat(R.shops), params.get("shop") || ALL);
+    opt($("product"), [ALL].concat(R.products), params.get("product") || cs.product);
+    opt($("pshop"), [ALL].concat(R.shops), params.get("pshop") || ALL);
+    cs.shop = $("shop").value; cs.product = $("product").value;
+    if (params.get("level")) $("lvl").value = Math.round(+params.get("level") * 100);
+    if (params.get("stock") === "big" || params.get("stock") === "zero") stockMode = params.get("stock");
+    $("shop").addEventListener("change", function () { cs.shop = this.value; updateChart(); });
+    $("product").addEventListener("change", function () { cs.product = this.value; updateChart(); });
+    ["showband", "showbase"].forEach(function (id) { $(id).addEventListener("change", updateChart); });
+    $("pshop").addEventListener("change", build);
+    $("lvl").addEventListener("input", recalc);
+    $("bigstock").addEventListener("click", function () { stockMode = "big"; build(); });
+    $("zerostock").addEventListener("click", function () { stockMode = "zero"; $("lvl").value = 99; build(); });
+    $("resetstock").addEventListener("click", function () { stockMode = "example"; stockVals = {}; $("lvl").value = 90; build(); });
+    var rt; window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(updateChart, 120); });
+    updateChart(); build();
+  }
+  fetch("docs/results.json").then(function (r) { return r.json(); }).then(function (j) { R = j; init(); document.documentElement.dataset.ready = "1"; })
+    .catch(function (e) { $("lede").textContent = "Could not load docs/results.json (" + e.message + "). Serve the folder with: npm run dev"; });
+})();
+</script>
+</body>
+</html>
