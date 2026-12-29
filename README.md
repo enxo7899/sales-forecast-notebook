@@ -1,5 +1,7 @@
 # Stop ordering on gut feeling: a 7-day sales forecast with an honest backtest
 
+[![tests](https://github.com/enxo7899/sales-forecast-notebook/actions/workflows/pages.yml/badge.svg)](https://github.com/enxo7899/sales-forecast-notebook/actions/workflows/pages.yml) [![live demo](https://img.shields.io/badge/live_demo-open-1747d4)](https://enxo7899.github.io/sales-forecast-notebook/) [![licence: MIT](https://img.shields.io/badge/licence-MIT-555)](LICENSE)
+
 Shops that order stock by feel either run out or throw money away. This repo forecasts next week's sales for a fictional bakery chain, tests the forecast against what really sold, and turns it into an order you can adjust.
 
 **▶ Live demo: https://enxo7899.github.io/sales-forecast-notebook/** (drag the service-level slider in the order planner, or press "Stock 10x the forecast" to try to break it)
